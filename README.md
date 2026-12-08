@@ -30,6 +30,7 @@ prd → design → plan → build → verify → review → archive
 | `cairn approve --project demo --stage prd` | 确认某阶段产物，绑定当前摘要 |
 | `cairn gate --project demo --stage design` | 检查能否进入下一阶段，给出具体原因 |
 | `cairn status --project demo` | 逐阶段显示：产物在不在、确认过没、是否已过期 |
+| `cairn plan-check --project demo` | 校验 `plan.json`：id、wave、依赖、环、同 wave 文件冲突、需求覆盖 |
 | `cairn context --project demo --stage build` | 门禁通过后，一次性读出所有产物作为上下文 |
 
 底座也已就位：

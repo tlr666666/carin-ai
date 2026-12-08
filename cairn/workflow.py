@@ -8,7 +8,7 @@
 
 import re
 
-from . import stages, store
+from . import plan, stages, store
 
 PROJECT_NAME = re.compile(r'^[a-z0-9][a-z0-9-]{0,40}$')
 
@@ -126,13 +126,27 @@ def gate(root, project, stage):
             continue
         if record.get('digest') != artifactsDigest(root, project, earlier):
             reasons.append(f'{earlier}：产物在确认后已变更，需要重新确认')
+    if stages.index(stage) > stages.ORDER.index('plan'):
+        reasons.extend(planReasons(root, project))
     return {'ok': not reasons, 'project': project, 'stage': stage, 'reasons': reasons}
+
+
+def planReasons(root, project):
+    """任务图问题清单；文件不存在时返回空，缺失由阶段检查负责报告。"""
+    spec = store.readJson(root, plan.planPath(project))
+    if spec is None:
+        return []
+    return plan.validate(spec, plan.requirementIds(root, project))
 
 
 def approve(root, project, stage, by='user'):
     """记录对某阶段产物的确认。摘要绑定当前内容，改了就失效。"""
     stages.index(stage)
     loadState(root, project)
+    if stage == 'plan':
+        problems = planReasons(root, project)
+        if problems:
+            return {'ok': False, 'project': project, 'stage': stage, 'reasons': problems}
     digest = artifactsDigest(root, project, stage)
     if digest is None:
         missing = missingArtifacts(root, project, stage)

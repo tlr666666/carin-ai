@@ -3,7 +3,20 @@
 import argparse
 import json
 
-from . import __version__, stages, workflow
+from . import __version__, plan, stages, workflow
+
+
+def planCheck(root, project):
+    """校验任务图；返回问题清单与 Wave 分组。"""
+    spec = plan.load(root, project)
+    reasons = plan.validate(spec, plan.requirementIds(root, project))
+    return {
+        'ok': not reasons,
+        'project': project,
+        'plans': len(spec.get('plans') or []),
+        'waves': plan.waves(spec),
+        'reasons': reasons,
+    }
 
 
 def addRoot(parser):
@@ -45,6 +58,11 @@ def buildParser():
     command.add_argument('--project', required=True)
     addRoot(command)
     command.set_defaults(handler=lambda args: workflow.status(args.root, args.project))
+
+    command = sub.add_parser('plan-check', help='校验任务图结构与依赖')
+    command.add_argument('--project', required=True)
+    addRoot(command)
+    command.set_defaults(handler=lambda args: planCheck(args.root, args.project))
 
     command = sub.add_parser('context', help='门禁通过后读出上下文')
     command.add_argument('--project', required=True)
