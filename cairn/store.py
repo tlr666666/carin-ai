@@ -62,6 +62,28 @@ def digest(text):
     return hashlib.sha256(text.encode('utf-8')).hexdigest()
 
 
+def withLock(root, relative, operation):
+    """用排他创建文件保护一个临界区；锁里记 PID 与时间，便于人工排查。
+
+    注意：进程被强杀会留下锁文件；回收必须由人确认（见 recover 系列命令），
+    不按超时自动抢锁，否则两个执行者会同时改同一个状态文件。
+    """
+    path = inside(root, relative)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        stream = path.open('x', encoding='utf-8')
+    except FileExistsError as error:
+        raise ValueError(f'另一个操作持有锁：{relative}（确认无执行者后可删除该文件）') from error
+    try:
+        stream.write(json.dumps({'pid': os.getpid(), 'at': nowIso()}, ensure_ascii=False))
+        stream.flush()
+        os.fsync(stream.fileno())
+        return operation()
+    finally:
+        stream.close()
+        path.unlink()
+
+
 def fileDigest(root, relative):
     """文件内容指纹；不存在返回 None。"""
     path = inside(root, relative)

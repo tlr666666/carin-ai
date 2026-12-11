@@ -1,15 +1,8 @@
-"""阶段定义。元组顺序就是门禁顺序：后面的阶段必须等前面的产物被确认。"""
+"""阶段定义。顺序即门禁顺序；产物路径统一从 catalog 派生，避免两处各写一份。"""
 
-# stage, 中文名, 该阶段产出的文件（相对于 .cairn/projects/<project>/）
-STAGES = (
-    ('prd',     '需求与验收标准', ('01-prd/prd.md',)),
-    ('design',  '技术方案',       ('02-design/design.md',)),
-    ('plan',    '任务拆解',       ('03-plan/plan.json',)),
-    ('build',   '实现与测试',     ('04-build/report.md',)),
-    ('verify',  '验证交付',       ('05-verify/evidence.json',)),
-    ('review',  '代码审查',       ('06-review/review.json',)),
-    ('archive', '归档',           ('07-archive/archive.md',)),
-)
+from . import catalog
+
+STAGES = tuple((name, label, catalog.stageArtifacts(name)) for name, label, _ in catalog.STAGES)
 
 ORDER = tuple(stage for stage, _, _ in STAGES)
 LABELS = {stage: label for stage, label, _ in STAGES}

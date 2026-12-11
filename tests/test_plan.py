@@ -108,7 +108,7 @@ class PlanIntegrationTest(unittest.TestCase):
         self.root = Path(self.temporary.name)
         workflow.initialize(self.root)
         workflow.create(self.root, 'demo')
-        store.writeText(self.root, '.cairn/projects/demo/02-design/design.md', '# 方案\n')
+        store.writeText(self.root, '.cairn/projects/demo/03-design/tech_design.md', '# 方案\n')
         workflow.approve(self.root, 'demo', 'design')
 
     def tearDown(self):

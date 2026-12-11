@@ -3,7 +3,7 @@
 import argparse
 import json
 
-from . import __version__, plan, stages, workflow
+from . import __version__, contracts, execution, plan, stages, workflow
 
 
 def planCheck(root, project):
@@ -17,6 +17,30 @@ def planCheck(root, project):
         'waves': plan.waves(spec),
         'reasons': reasons,
     }
+
+
+def scopeCheck(root, project):
+    """校验范围地图与 PRD 验收项是否对得上。"""
+    reasons = contracts.validateScope(contracts.scopeMap(root, project), contracts.prdIds(root, project))
+    return {'ok': not reasons, 'project': project, 'reasons': reasons}
+
+
+def coverageCheck(root, project):
+    """校验 coverage.json：验收项 → Plan → 文件 → 测试 → 断言。"""
+    spec = plan.load(root, project)
+    expected = contracts.requirements(root, project)
+    reasons = contracts.checkCoverage(spec, contracts.coverageDoc(root, project), expected)
+    return {'ok': not reasons, 'project': project, 'requirements': expected, 'reasons': reasons}
+
+
+def viewReady(root, project, planId, limit):
+    """只列出可领取的 Plan，不改任何状态。"""
+    return execution.schedule(root, project, 'viewer', planId, limit, claim=False)
+
+
+def dispatch(root, project, owner, planId, limit, ttl):
+    """领取 Plan：写租约、记 token、尝试次数 +1。"""
+    return execution.schedule(root, project, owner, planId, limit, ttl, claim=True)
 
 
 def addRoot(parser):
@@ -69,6 +93,39 @@ def buildParser():
     command.add_argument('--stage', required=True, choices=stages.ORDER)
     addRoot(command)
     command.set_defaults(handler=lambda args: workflow.context(args.root, args.project, args.stage))
+
+    command = sub.add_parser('scope-check', help='校验范围地图与验收项')
+    command.add_argument('--project', required=True)
+    addRoot(command)
+    command.set_defaults(handler=lambda args: scopeCheck(args.root, args.project))
+
+    command = sub.add_parser('coverage', help='校验需求覆盖表')
+    command.add_argument('--project', required=True)
+    addRoot(command)
+    command.set_defaults(handler=lambda args: coverageCheck(args.root, args.project))
+
+    command = sub.add_parser('prepare', help='按任务图初始化执行状态')
+    command.add_argument('--project', required=True)
+    addRoot(command)
+    command.set_defaults(handler=lambda args: execution.prepare(args.root, args.project))
+
+    command = sub.add_parser('next', help='列出可领取的 Plan（不写状态）')
+    command.add_argument('--project', required=True)
+    command.add_argument('--plan')
+    command.add_argument('--limit', type=int, default=1)
+    addRoot(command)
+    command.set_defaults(handler=lambda args: viewReady(args.root, args.project, args.plan, args.limit))
+
+    command = sub.add_parser('dispatch', help='领取 Plan 并写入租约')
+    command.add_argument('--project', required=True)
+    command.add_argument('--owner', default='main')
+    command.add_argument('--plan')
+    command.add_argument('--limit', type=int, default=1)
+    command.add_argument('--ttl', type=int, default=1800)
+    addRoot(command)
+    command.set_defaults(
+        handler=lambda args: dispatch(args.root, args.project, args.owner, args.plan, args.limit, args.ttl)
+    )
 
     return parser
 
